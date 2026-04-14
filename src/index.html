@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Unlocker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --coral:#FF6B6B;--coral-deep:#E85D5D;--coral-light:#FFF0F0;
+            --sage:#4ECDC4;--sage-deep:#3BA89F;--sage-light:#E8FAFA;
+            --gold:#FFE66D;--gold-deep:#E8C830;--gold-light:#FFFCE8;
+            --cream:#FFF9F0;--cream-dark:#F5EFE5;
+            --charcoal:#2D3436;--text:#3D3D3D;--text-light:#7A7A7A;
+            --border:#EDE5DA;
+            --font-cn:'Noto Serif SC',-apple-system,'PingFang SC','Microsoft YaHei',Georgia,serif;
+            --font-body:-apple-system,'PingFang SC','Microsoft YaHei','Segoe UI',sans-serif;
+        }
+        html{scroll-behavior:smooth;font-size:16px}
+        body{font-family:var(--font-body);color:var(--text);background:var(--cream);overflow-x:hidden;line-height:1.65}
+        
+        .container{max-width:420px;margin:0 auto;padding:40px 20px;display:flex;flex-direction:column;gap:16px}
+        
+        .header{text-align:center;margin-bottom:8px}
+        .header h1{font-family:var(--font-cn);font-weight:900;font-size:clamp(24px,3.5vw,32px);color:var(--charcoal);display:flex;align-items:center;justify-content:center;gap:8px}
+        .header h1 span{font-size:26px;display:inline-block;animation:wiggle 3s ease-in-out infinite}
+        .header p{font-size:13px;color:var(--text-light);margin-top:4px}
+        @keyframes wiggle{0%,100%{transform:rotate(0deg)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+        .header p{font-size:14px;color:var(--text-light);margin-top:8px}
+        
+        .drop-zone{border:2px dashed var(--border);border-radius:16px;padding:28px 20px;text-align:center;cursor:pointer;transition:all .4s cubic-bezier(.23,1,.32,1);background:#fff;position:relative;overflow:hidden}
+        .drop-zone::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--coral-light) 0%,transparent 50%,var(--sage-light) 100%);opacity:0;transition:opacity .4s}
+        .drop-zone:hover,.drop-zone.drag-over{border-color:var(--coral);transform:translateY(-4px);box-shadow:0 12px 35px rgba(255,107,107,.15)}
+        .drop-zone:hover::before,.drop-zone.drag-over::before{opacity:1}
+        .drop-zone-icon{font-size:36px;margin-bottom:8px;position:relative;z-index:1;transition:transform .4s}
+        .drop-zone:hover .drop-zone-icon{transform:scale(1.1) rotate(-5deg)}
+        .drop-zone-text{font-size:15px;color:var(--text-light);position:relative;z-index:1}
+        
+        .settings{background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 4px 20px rgba(0,0,0,.04)}
+        .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+        .setting-label{font-size:13px;font-weight:600;color:var(--charcoal);display:flex;align-items:center;gap:6px}
+        .setting-label span{font-size:14px}
+        .setting-btn{flex:1;background:var(--cream);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--text);cursor:pointer;transition:all .3s;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+        .setting-btn:hover{background:var(--cream-dark);border-color:var(--coral)}
+        
+        .format-tabs{display:flex;gap:8px;margin-bottom:8px}
+        .format-tab{flex:1;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;transition:all .3s;border:none;background:var(--cream);color:var(--text-light)}
+        .format-tab.active{background:var(--coral);color:#fff}
+        .format-tab.disabled{opacity:.5;cursor:not-allowed}
+        
+        .btn-group{display:flex;gap:10px}
+        .btn{flex:1;padding:12px 18px;border-radius:100px;font-size:13px;font-weight:700;cursor:pointer;transition:all .3s;border:none}
+        .btn-primary{background:var(--coral);color:#fff;position:relative;overflow:hidden}
+        .btn-primary::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);transform:translateX(-100%);transition:transform .6s}
+        .btn-primary:hover::after{transform:translateX(100%)}
+        .btn-primary:hover{background:var(--coral-deep);transform:translateY(-2px);box-shadow:0 8px 25px rgba(255,107,107,.35)}
+        .btn-primary:disabled{background:#ccc;cursor:not-allowed;transform:none;box-shadow:none}
+        .btn-secondary{background:#fff;color:var(--text);border:2px solid var(--border)}
+        .btn-secondary:hover{border-color:var(--coral);color:var(--coral);transform:translateY(-2px)}
+        
+        .file-list{background:#fff;border-radius:16px;overflow:hidden;min-height:100px;max-height:180px;overflow-y:auto;box-shadow:0 4px 20px rgba(0,0,0,.04)}
+        .file-item{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border);gap:10px;transition:background .2s}
+        .file-item:last-child{border-bottom:none}
+        .file-item:hover{background:var(--cream)}
+        .file-icon{font-size:18px}
+        .file-name{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .file-size{font-size:11px;color:var(--text-light);min-width:50px;text-align:right}
+        .file-status{font-size:11px;padding:3px 8px;border-radius:100px;font-weight:600}
+        .file-status.pending{background:var(--cream);color:var(--text-light)}
+        .file-status.processing{background:var(--gold-light);color:var(--gold-deep)}
+        .file-status.success{background:var(--sage-light);color:var(--sage-deep)}
+        .file-status.error{background:var(--coral-light);color:var(--coral-deep)}
+        
+        .progress-section{background:#fff;border-radius:16px;padding:20px;display:none;box-shadow:0 4px 20px rgba(0,0,0,.04)}
+        .progress-section.active{display:block}
+        .progress-bar{height:8px;background:var(--cream);border-radius:4px;overflow:hidden;margin-bottom:12px}
+        .progress-fill{height:100%;background:linear-gradient(90deg,var(--coral),var(--sage));border-radius:4px;transition:width .4s ease}
+        .progress-text{font-size:13px;color:var(--text-light);display:flex;justify-content:space-between}
+        
+        .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;color:var(--text-light);font-size:14px}
+        .empty-state-icon{font-size:36px;margin-bottom:8px;opacity:.4}
+        
+        @media(max-width:500px){
+            .container{padding:40px 16px}
+            .btn-group{flex-direction:column}
+            .setting-row{flex-direction:column;align-items:stretch}
+            .setting-btn{max-width:100%}
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><span>🔓</span> PDF Unlocker</h1>
+            <p>移除PDF编辑限制密码</p>
+        </div>
+
+        <div class="drop-zone" id="dropZone">
+            <div class="drop-zone-icon">📄</div>
+            <div class="drop-zone-text">拖拽PDF文件到此处，或点击选择</div>
+        </div>
+
+        <div class="settings">
+            <div class="format-tabs">
+                <button class="format-tab active" id="tabPdf">📄 PDF</button>
+                <button class="format-tab disabled" id="tabWord">📝 Word</button>
+                <button class="format-tab disabled" id="tabExcel">📊 Excel</button>
+                <button class="format-tab disabled" id="tabPpt">📊 PPT</button>
+            </div>
+            <div class="setting-row">
+                <label class="setting-label"><span>📁</span> 输出目录</label>
+                <button class="setting-btn" id="outputFolderBtn">选择输出目录</button>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-secondary" id="selectFiles">添加文件</button>
+            <button class="btn btn-secondary" id="clearList">清空</button>
+            <button class="btn btn-primary" id="startProcess" disabled>开始处理</button>
+        </div>
+
+        <div class="file-list" id="fileList">
+            <div class="empty-state" id="emptyState">
+                <div class="empty-state-icon">📂</div>
+                <div>暂无文件</div>
+            </div>
+        </div>
+
+        <div class="progress-section" id="progressSection">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text">
+                <span id="progressText">0%</span>
+                <span id="progressFile"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { invoke } = window.__TAURI__.core;
+        const { open } = window.__TAURI__.dialog;
+        const { listen } = window.__TAURI__.event;
+
+        let files = [];
+        let processing = false;
+        let outputFolder = localStorage.getItem('outputFolder') || '';
+        let currentFormat = 'pdf';
+
+        const dropZone = document.getElementById('dropZone');
+        const fileList = document.getElementById('fileList');
+        const emptyState = document.getElementById('emptyState');
+        const outputFolderBtn = document.getElementById('outputFolderBtn');
+        const selectFilesBtn = document.getElementById('selectFiles');
+        const clearListBtn = document.getElementById('clearList');
+        const startProcessBtn = document.getElementById('startProcess');
+        const progressSection = document.getElementById('progressSection');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const progressFile = document.getElementById('progressFile');
+        const tabPdf = document.getElementById('tabPdf');
+        const tabWord = document.getElementById('tabWord');
+        const tabExcel = document.getElementById('tabExcel');
+        const tabPpt = document.getElementById('tabPpt');
+
+        // Load saved output folder
+        if (outputFolder) {
+            const name = outputFolder.split('\\').pop() || outputFolder.split('/').pop();
+            outputFolderBtn.textContent = name;
+        }
+
+        // Format tabs - show coming soon message
+        [tabWord, tabExcel, tabPpt].forEach(tab => {
+            tab.addEventListener('click', () => {
+                alert('该功能正在开发中，敬请期待！');
+            });
+        });
+
+        // Listen for Tauri drag-drop events
+        listen('tauri://drag-drop', async (event) => {
+            const paths = event.payload.paths;
+            let filterExt = currentFormat === 'pdf' ? '.pdf' : '.pdf';
+            const filteredPaths = paths.filter(p => p.toLowerCase().endsWith(filterExt));
+            if (filteredPaths.length > 0) {
+                addFiles(filteredPaths);
+            }
+        });
+
+        listen('tauri://drag-enter', () => {
+            dropZone.classList.add('drag-over');
+        });
+
+        listen('tauri://drag-leave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('click', selectFiles);
+
+        // Output folder selection
+        outputFolderBtn.addEventListener('click', async () => {
+            try {
+                const selected = await open({
+                    directory: true,
+                    multiple: false
+                });
+                if (selected) {
+                    outputFolder = selected;
+                    localStorage.setItem('outputFolder', outputFolder);
+                    const name = outputFolder.split('\\').pop() || outputFolder.split('/').pop();
+                    outputFolderBtn.textContent = name;
+                }
+            } catch (e) {
+                console.error('选择目录失败:', e);
+            }
+        });
+
+        // Select files
+        selectFilesBtn.addEventListener('click', async () => {
+            try {
+                const extensions = currentFormat === 'pdf' ? ['pdf'] : ['pdf'];
+                const selected = await open({
+                    multiple: true,
+                    filters: [{ name: currentFormat.toUpperCase(), extensions: extensions }]
+                });
+                if (selected) {
+                    const paths = Array.isArray(selected) ? selected : [selected];
+                    addFiles(paths);
+                }
+            } catch (e) {
+                console.error('选择文件失败:', e);
+            }
+        });
+
+        // Clear list
+        clearListBtn.addEventListener('click', () => {
+            files = [];
+            renderFileList();
+            updateButtonState();
+        });
+
+        // Start processing
+        startProcessBtn.addEventListener('click', async () => {
+            if (files.length === 0 || processing) return;
+            
+            processing = true;
+            updateButtonState();
+            
+            const filePaths = files.map(f => f.path);
+            
+            progressSection.classList.add('active');
+            progressFill.style.width = '0%';
+            progressText.textContent = '0%';
+            progressFile.textContent = '';
+            
+            try {
+                const results = await invoke('process_files', {
+                    files: filePaths,
+                    password: null,
+                    outputFolder: outputFolder || null
+                });
+                
+                results.forEach((result, index) => {
+                    if (files[index]) {
+                        files[index].status = result.success ? 'success' : 'error';
+                        files[index].error = result.error;
+                    }
+                });
+                
+                renderFileList();
+                
+            } catch (error) {
+                console.error('处理失败:', error);
+                alert('处理失败: ' + error);
+            }
+            
+            processing = false;
+            progressSection.classList.remove('active');
+            updateButtonState();
+        });
+
+        function addFiles(paths) {
+            paths.forEach(async path => {
+                if (!files.find(f => f.path === path)) {
+                    try {
+                        const info = await invoke('get_file_info', { filePath: path });
+                        let sizeStr = info.size;
+                        if (info.page_count) {
+                            sizeStr += ` · ${info.page_count}页`;
+                        }
+                        files.push({
+                            path: path,
+                            name: info.name,
+                            size: sizeStr,
+                            status: 'pending'
+                        });
+                    } catch (e) {
+                        const name = path.split('\\').pop() || path.split('/').pop();
+                        files.push({
+                            path: path,
+                            name: name,
+                            size: '',
+                            status: 'pending'
+                        });
+                    }
+                }
+            });
+            setTimeout(() => {
+                renderFileList();
+                updateButtonState();
+            }, 100);
+        }
+
+        function renderFileList() {
+            if (files.length === 0) {
+                emptyState.style.display = 'flex';
+                fileList.querySelectorAll('.file-item').forEach(el => el.remove());
+                return;
+            }
+            
+            emptyState.style.display = 'none';
+            fileList.querySelectorAll('.file-item').forEach(el => el.remove());
+            
+            files.forEach(file => {
+                const item = document.createElement('div');
+                item.className = 'file-item';
+                
+                let statusText = '';
+                let statusClass = file.status;
+                
+                switch (file.status) {
+                    case 'pending':
+                        statusText = '待处理';
+                        break;
+                    case 'processing':
+                        statusText = '处理中...';
+                        break;
+                    case 'success':
+                        statusText = '✓ 成功';
+                        break;
+                    case 'error':
+                        statusText = '✗ ' + (file.error || '失败');
+                        break;
+                }
+                
+                item.innerHTML = `
+                    <span class="file-icon">📄</span>
+                    <span class="file-name" title="${file.path}">${file.name}</span>
+                    <span class="file-size">${file.size || ''}</span>
+                    <span class="file-status ${statusClass}">${statusText}</span>
+                `;
+                fileList.appendChild(item);
+            });
+        }
+
+        function updateButtonState() {
+            startProcessBtn.disabled = files.length === 0 || processing;
+            clearListBtn.disabled = files.length === 0 || processing;
+        }
+    </script>
+</body>
+</html>
