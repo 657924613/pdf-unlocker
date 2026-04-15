@@ -66,10 +66,6 @@
   <img src=".github/screenshot.png" alt="Screenshot" width="400">
 </p>
 
----
-
-## 🛠️ 技术栈 Tech Stack
-
 - **后端**: [Rust](https://www.rust-lang.org/) + [lopdf](https://github.com/J-F-Liu/lopdf)
 - **前端**: HTML + CSS + JavaScript
 - **框架**: [Tauri 2.x](https://tauri.app/)
